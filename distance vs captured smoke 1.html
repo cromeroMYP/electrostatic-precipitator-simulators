@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador 3D - Precipitador Electrostático de Placas Paralelas</title>
+    <!-- Tailwind CSS para el diseño UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome para iconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Three.js para renderizado 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- OrbitControls para navegación con mouse -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f3f4f6;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+        /* Custom scrollbar para el panel de control */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(241, 241, 241, 0.1);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.5);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(107, 114, 128, 0.7);
+        }
+    </style>
+</head>
+<body class="relative text-gray-800">
+
+    <!-- Contenedor del Canvas 3D -->
+    <div id="canvas-container"></div>
+
+    <!-- Encabezado / Logo del Simulador -->
+    <div class="absolute top-4 left-4 bg-white/90 backdrop-blur-md p-4 rounded-xl shadow-lg border border-gray-100 max-w-sm pointer-events-auto transition-all duration-300">
+        <div class="flex items-center space-x-3">
+            <div class="p-2.5 bg-blue-600 rounded-lg text-white">
+                <i class="fa-solid fa-charging-station text-xl"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-lg text-gray-900 leading-tight">Precipitador Electrostático</h1>
+                <p class="text-xs text-gray-500">Modelo 3D de Placas Paralelas Circulares</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Indicadores de Flujo del Humo (Esquema W1 y W2) -->
+    <div class="absolute bottom-6 left-6 flex flex-col space-y-2 pointer-events-none">
+        <div class="bg-white/90 backdrop-blur-md px-3 py-2 rounded-lg shadow border border-gray-100 flex items-center space-x-2">
+            <span class="flex h-3 w-3 relative">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
+            </span>
+            <span class="text-xs font-semibold text-gray-700">Entrada <span class="font-bold text-red-600">W₁</span>: Humo sin tratar (abajo)</span>
+        </div>
+        <div class="bg-white/90 backdrop-blur-md px-3 py-2 rounded-lg shadow border border-gray-100 flex items-center space-x-2">
+            <span class="flex h-3 w-3 relative">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+            </span>
+            <span class="text-xs font-semibold text-gray-700">Salida <span class="font-bold text-emerald-600">W₂</span>: Aire filtrado (arriba)</span>
+        </div>
+    </div>
+
+    <!-- Panel de Control Lateral (Desplegable y Moderno) -->
+    <div id="control-panel" class="absolute top-4 right-4 w-96 max-h-[92vh] bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-gray-100 overflow-y-auto pointer-events-auto transition-transform duration-300 transform translate-x-0 flex flex-col">
+        
+        <!-- Cabecera del Panel -->
+        <div class="p-5 border-b border-gray-100 flex items-center justify-between sticky top-0 bg-white/95 backdrop-blur-md z-10">
+            <div class="flex items-center space-x-2">
+                <i class="fa-solid fa-sliders text-blue-600 text-lg"></i>
+                <h2 class="font-bold text-gray-800 text-base">Panel de Investigación</h2>
+            </div>
+            <button id="toggle-panel-btn" class="text-gray-400 hover:text-gray-600 focus:outline-none transition-colors">
+                <i class="fa-solid fa-chevron-right text-lg" id="toggle-icon"></i>
+            </button>
+        </div>
+
+        <div class="p-6 space-y-6 flex-1">
+            <!-- Sección de Variables Independientes (Sliders) -->
+            <div>
+                <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Variables Independientes</h3>
+                
+                <!-- Separación de Placas (d) -->
+                <div class="bg-gray-50 p-4 rounded-xl border border-gray-200/60 mb-4">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="distance-slider" class="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-arrows-up-down text-blue-500"></i>
+                            Distancia entre Placas (<span class="italic font-serif">d</span>)
+                        </label>
+                        <span id="distance-val" class="text-sm font-bold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full">3.0 cm</span>
+                    </div>
+                    <input type="range" id="distance-slider" min="1.5" max="6.0" step="0.1" value="3.0" 
+                           class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600 focus:outline-none">
+                    <div class="flex justify-between text-[10px] text-gray-400 mt-1">
+                        <span>1.5 cm (Alta eficiencia)</span>
+                        <span>6.0 cm (Baja eficiencia)</span>
+                    </div>
+                </div>
+
+                <!-- Voltaje (V) - Voltaje de placa -->
+                <div class="bg-gray-50 p-4 rounded-xl border border-gray-200/60">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="voltage-slider" class="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-bolt text-amber-500"></i>
+                            Voltaje de la Fuente (<span class="italic font-serif">V</span>)
+                        </label>
+                        <span id="voltage-val" class="text-sm font-bold text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full">12.0 kV</span>
+                    </div>
+                    <input type="range" id="voltage-slider" min="5.0" max="25.0" step="0.5" value="12.0" 
+                           class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-amber-500 focus:outline-none">
+                    <div class="flex justify-between text-[10px] text-gray-400 mt-1">
+                        <span>5.0 kV</span>
+                        <span>25.0 kV (Peligro de arco)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sección de Variables Controladas / Constantes -->
+            <div>
+                <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Variables Controladas</h3>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-blue-50/40 p-3 rounded-xl border border-blue-100 flex flex-col justify-center">
+                        <span class="text-[11px] text-gray-500">Área Placas (<span class="italic font-serif">A</span>)</span>
+                        <span class="text-sm font-bold text-blue-900 mt-0.5" id="area-val">12.57 cm²</span>
+                    </div>
+                    <div class="bg-emerald-50/40 p-3 rounded-xl border border-emerald-100 flex flex-col justify-center">
+                        <span class="text-[11px] text-gray-500">Radio Placas (<span class="italic font-serif">r</span>)</span>
+                        <span class="text-sm font-bold text-emerald-900 mt-0.5">2.0 cm</span>
+                    </div>
+                    <div class="bg-purple-50/40 p-3 rounded-xl border border-purple-100 flex flex-col justify-center">
+                        <span class="text-[11px] text-gray-500">Flujo de Entrada (<span class="italic font-serif">Q</span>)</span>
+                        <span class="text-sm font-bold text-purple-900 mt-0.5">150 part/s</span>
+                    </div>
+                    <div class="bg-gray-50 p-3 rounded-xl border border-gray-200/60 flex flex-col justify-center">
+                        <span class="text-[11px] text-gray-500">Carga Promedio (<span class="italic font-serif">q</span>)</span>
+                        <span class="text-sm font-bold text-gray-700 mt-0.5">1.6 × 10⁻¹⁹ C</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sección de Variables Dependientes (Resultados en Vivo) -->
+            <div>
+                <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">Variables Dependientes (Métricas en vivo)</h3>
+                
+                <!-- Progreso de Humo Capturado -->
+                <div class="bg-gradient-to-br from-gray-900 to-slate-800 text-white p-4 rounded-xl shadow-md space-y-3">
+                    <div>
+                        <div class="flex justify-between text-xs text-gray-400 mb-1">
+                            <span>Eficiencia de Captura</span>
+                            <span id="efficiency-percent" class="font-bold text-emerald-400">82.4%</span>
+                        </div>
+                        <div class="w-full bg-gray-700 rounded-full h-2.5 overflow-hidden">
+                            <div id="efficiency-bar" class="bg-emerald-500 h-2.5 rounded-full transition-all duration-300" style="width: 82.4%"></div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 pt-2 border-t border-gray-700/50">
+                        <div>
+                            <span class="text-[10px] text-gray-400 block">Humo Capturado</span>
+                            <span id="captured-count-val" class="text-base font-extrabold text-emerald-400">0</span>
+                            <span class="text-[9px] text-gray-500 block">partículas</span>
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-gray-400 block">Humo Escapado</span>
+                            <span id="escaped-count-val" class="text-base font-extrabold text-rose-400">0</span>
+                            <span class="text-[9px] text-gray-500 block">partículas ($W_2$)</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white/10 p-2.5 rounded-lg text-center flex justify-between items-center text-xs">
+                        <span class="text-gray-300">Intensidad de Campo (<span class="italic font-serif">E</span>)</span>
+                        <span class="font-bold text-yellow-300" id="electric-field-val">4.00 kV/cm</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controles de Simulación (Play, Pause, Reset) -->
+            <div class="flex space-x-3">
+                <button id="pause-btn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-xl transition duration-200 flex items-center justify-center space-x-2 shadow-lg shadow-blue-600/20">
+                    <i class="fa-solid fa-pause" id="pause-icon"></i>
+                    <span id="pause-text">Pausar</span>
+                </button>
+                <button id="reset-btn" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-3 px-4 rounded-xl transition duration-200 flex items-center justify-center space-x-2 border border-gray-200">
+                    <i class="fa-solid fa-rotate-right"></i>
+                    <span>Reiniciar</span>
+                </button>
+            </div>
+
+            <!-- Exportar Excel -->
+            <button id="export-btn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 px-4 rounded-xl transition duration-200 flex items-center justify-center space-x-2 shadow-lg shadow-emerald-600/25">
+                <i class="fa-solid fa-file-excel"></i>
+                <span>Exportar Datos en Excel</span>
+            </button>
+        </div>
+
+        <!-- Tabla Informativa Pequeña -->
+        <div class="px-6 pb-6 pt-2 border-t border-gray-100 bg-gray-50/50 rounded-b-2xl">
+            <h4 class="text-xs font-semibold text-gray-500 mb-2">Relación d vs Eficiencia de Filtrado</h4>
+            <p class="text-xs text-gray-500 leading-relaxed">
+                A medida que la separación de placas (<span class="italic font-serif">d</span>) **disminuye**, el campo eléctrico (<span class="italic font-serif">E</span>) aumenta de forma exponencial. Esto somete a las partículas contaminantes de humo a una fuerza de Coulomb mayor, logrando que se desvíen hacia las placas y queden atrapadas antes de escapar por la parte superior.
+            </p>
+        </div>
+    </div>
+
+    <!-- Botón flotante para abrir el panel cuando está cerrado -->
+    <button id="open-panel-btn" class="absolute top-4 right-4 bg-white hover:bg-gray-50 p-3.5 rounded-xl shadow-xl border border-gray-100 text-gray-700 hover:text-blue-600 transition-all duration-300 transform scale-0 pointer-events-auto z-20">
+        <i class="fa-solid fa-bars text-xl"></i>
+    </button>
+
+    <!-- Notificación emergente flotante (custom dialog en lugar de alert) -->
+    <div id="toast-notification" class="absolute bottom-6 right-6 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl border border-slate-800 transition-all duration-300 transform translate-y-20 opacity-0 pointer-events-none flex items-center space-x-3 z-30">
+        <span class="p-1 bg-emerald-500 rounded-full text-white text-xs"><i class="fa-solid fa-check px-0.5"></i></span>
+        <span id="toast-message" class="text-sm font-medium">¡Datos exportados con éxito!</span>
+    </div>
+
+    <!-- Leyenda 3D interactiva -->
+    <div class="absolute bottom-6 left-1/2 transform -translate-x-1/2 bg-white/70 backdrop-blur-sm px-4 py-2 rounded-full shadow text-xs text-gray-600 border border-gray-100 flex items-center gap-3">
+        <span><i class="fa-solid fa-mouse-pointer text-blue-500"></i> Clic Izquierdo + Arrastrar: Rotar</span>
+        <span class="text-gray-300">|</span>
+        <span><i class="fa-solid fa-scroll text-blue-500"></i> Scroll: Zoom</span>
+        <span class="text-gray-300">|</span>
+        <span><i class="fa-solid fa-arrows-up-down-left-right text-blue-500"></i> Clic Derecho + Arrastrar: Desplazar</span>
+    </div>
+
+    <!-- Script de Simulación Física y 3D -->
+    <script>
+        // --- 1. CONFIGURACIÓN Y VARIABLES GLOBALES ---
+        let scene, camera, renderer, controls;
+        let pCylinder, pPlateTop, pPlateBottom, electricFieldLines = [];
+        let particles = [];
+        let isPaused = false;
+        
+        // Variables científicas del experimento
+        let distance = 3.0; // Distancia en cm (variable independiente principal)
+        let voltage = 12.0; // Voltaje en kV
+        const plateRadius = 2.0; // Radio constante (cm)
+        const areaPlates = Math.PI * Math.pow(plateRadius, 2); // Área controlada: 12.57 cm²
+        
+        // Contadores acumuladores para métricas
+        let countCaptured = 0;
+        let countEscaped = 0;
+        
+        // Registros para exportación a Excel
+        let experimentalLogs = [];
+        let logInterval = null;
+
+        // Elementos de la interfaz de usuario
+        const distanceSlider = document.getElementById('distance-slider');
+        const distanceVal = document.getElementById('distance-val');
+        const voltageSlider = document.getElementById('voltage-slider');
+        const voltageVal = document.getElementById('voltage-val');
+        const electricFieldVal = document.getElementById('electric-field-val');
+        const efficiencyPercent = document.getElementById('efficiency-percent');
+        const efficiencyBar = document.getElementById('efficiency-bar');
+        const capturedCountVal = document.getElementById('captured-count-val');
+        const escapedCountVal = document.getElementById('escaped-count-val');
+        const areaVal = document.getElementById('area-val');
+        
+        const pauseBtn = document.getElementById('pause-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const exportBtn = document.getElementById('export-btn');
+        const controlPanel = document.getElementById('control-panel');
+        const togglePanelBtn = document.getElementById('toggle-panel-btn');
+        const openPanelBtn = document.getElementById('open-panel-btn');
+        const toastNotification = document.getElementById('toast-notification');
+
+        // --- 2. INICIALIZACIÓN DEL ENTORNO 3D ---
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+            
+            // Escena con fondo gris claro para excelente visualización científica
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xf5f7fa);
+            scene.fog = new THREE.FogExp2(0xf5f7fa, 0.04);
+
+            // Cámara
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+            camera.position.set(6, 4, 10);
+
+            // Renderizador
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Controles de cámara orbitales
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2 + 0.1; // No bajar mucho del suelo plano
+            controls.minDistance = 3;
+            controls.maxDistance = 20;
+
+            // Iluminación sofisticada
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(5, 10, 7);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            scene.add(dirLight);
+
+            const dirLight2 = new THREE.DirectionalLight(0xd9e6f2, 0.4);
+            dirLight2.position.set(-5, 5, -5);
+            scene.add(dirLight2);
+
+            // Añadir plano de suelo estético
+            const gridHelper = new THREE.GridHelper(20, 20, 0xcbd5e1, 0xe2e8f0);
+            gridHelper.position.y = -4.5;
+            scene.add(gridHelper);
+
+            // Construir estructura del Precipitador
+            createPrecipitator();
+            
+            // Generar flechas de flujo W1 y W2 en 3D
+            createFlowArrows();
+
+            // Ajustar UI con datos iniciales
+            updatePhysicsParameters();
+
+            // Iniciar ciclo de registro automático de datos para análisis experimental (cada 3 segundos)
+            startLogging();
+
+            // Eventos de redimensionado de pantalla
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        // --- 3. CREACIÓN DE OBJETOS GEOMÉTRICOS DEL PRECIPITADOR ---
+        function createPrecipitator() {
+            // Grupo principal del precipitador
+            pCylinder = new THREE.Group();
+            scene.add(pCylinder);
+
+            // 1. Cuerpo cilíndrico de vidrio transparente (Contenedor exterior)
+            const cylinderGeo = new THREE.CylinderGeometry(2.3, 2.3, 7.5, 32, 1, true);
+            const cylinderMat = new THREE.MeshPhysicalMaterial({
+                color: 0x3b82f6,
+                transparent: true,
+                opacity: 0.12,
+                roughness: 0.1,
+                metalness: 0.1,
+                transmission: 0.9,
+                ior: 1.5,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            const glassCylinder = new THREE.Mesh(cylinderGeo, cylinderMat);
+            pCylinder.add(glassCylinder);
+
+            // Anillos de soporte metálicos (Bordes superior e inferior del cilindro)
+            const ringGeo = new THREE.TorusGeometry(2.3, 0.08, 8, 32);
+            const ringMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8, roughness: 0.2 });
+            
+            const topRing = new THREE.Mesh(ringGeo, ringMat);
+            topRing.rotation.x = Math.PI / 2;
+            topRing.position.y = 3.75;
+            pCylinder.add(topRing);
+
+            const bottomRing = topRing.clone();
+            bottomRing.position.y = -3.75;
+            pCylinder.add(bottomRing);
+
+            // 2. PLACAS PARALELAS CIRCULARES (Colectores del precipitador)
+            // Área nominal controlada = pi * r^2
+            const plateGeo = new THREE.CylinderGeometry(plateRadius, plateRadius, 0.1, 32);
+            
+            // Placa Superior (Ánodo / Placa Positiva en el esquema)
+            // Color de polaridad estético según el esquema (Placa rayada)
+            const topPlateMat = new THREE.MeshStandardMaterial({ 
+                color: 0x334155, // Gris oscuro metálico
+                metalness: 0.9, 
+                roughness: 0.3,
+                bumpScale: 0.05
+            });
+            pPlateTop = new THREE.Mesh(plateGeo, topPlateMat);
+            pCylinder.add(pPlateTop);
+
+            // Placa Inferior (Cátodo / Placa Negativa en el esquema)
+            const bottomPlateMat = new THREE.MeshStandardMaterial({ 
+                color: 0x64748b, 
+                metalness: 0.9, 
+                roughness: 0.3 
+            });
+            pPlateBottom = new THREE.Mesh(plateGeo, bottomPlateMat);
+            pCylinder.add(pPlateBottom);
+
+            // 3. Fuente de Voltaje / Unidad Eléctrica (Caja 3D representativa del esquema)
+            const boxGeo = new THREE.BoxGeometry(1.8, 1.3, 2.2);
+            const boxMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
+            const voltageBox = new THREE.Mesh(boxGeo, boxMat);
+            voltageBox.position.set(-4.5, 2.0, 0);
+            scene.add(voltageBox);
+
+            // Bornes de la fuente de alimentación (+ y -)
+            const connectorGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.2, 16);
+            const connectorMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.9 });
+            
+            const terminalPos = new THREE.Mesh(connectorGeo, connectorMat);
+            terminalPos.position.set(-3.9, 2.5, 0.4);
+            terminalPos.rotation.x = Math.PI / 2;
+            scene.add(terminalPos);
+
+            const terminalNeg = terminalPos.clone();
+            terminalNeg.position.z = -0.4;
+            scene.add(terminalNeg);
+
+            // Letreros + y - en la fuente
+            create3DTextLabel("+", -4.0, 2.8, 0.4, "#ef4444");
+            create3DTextLabel("-", -4.0, 2.8, -0.4, "#3b82f6");
+            create3DTextLabel("V", -4.5, 2.8, 0.0, "#ffffff");
+
+            // Cableado Eléctrico desde la fuente a las placas (Líneas 3D)
+            updateCables();
+
+            // Conexión a Tierra (Símbolo físico del esquema conectado a la fuente)
+            createGroundSymbol();
+        }
+
+        // Crear una etiqueta flotante 2D/3D sencilla
+        function create3DTextLabel(text, x, y, z, color) {
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            canvas.width = 64;
+            canvas.height = 64;
+            context.fillStyle = 'rgba(0,0,0,0)';
+            context.fillRect(0, 0, 64, 64);
+            context.font = 'Bold 48px sans-serif';
+            context.fillStyle = color;
+            context.textAlign = 'center';
+            context.textBaseline = 'middle';
+            context.fillText(text, 32, 32);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const spriteMaterial = new THREE.SpriteMaterial({ map: texture, transparent: true });
+            const sprite = new THREE.Sprite(spriteMaterial);
+            sprite.position.set(x, y, z);
+            sprite.scale.set(0.6, 0.6, 1);
+            scene.add(sprite);
+        }
+
+        // Líneas físicas que representan la conexión a tierra del esquema
+        function createGroundSymbol() {
+            const material = new THREE.LineBasicMaterial({ color: 0x475569, linewidth: 2 });
+            const points = [];
+            // Cable de conexión desde la caja al suelo
+            points.push(new THREE.Vector3(-5.4, 2.0, 0));
+            points.push(new THREE.Vector3(-6.2, 2.0, 0));
+            points.push(new THREE.Vector3(-6.2, 1.0, 0));
+            
+            // Símbolo de tierra clásico (tres líneas paralelas decrecientes)
+            const groundGroup = new THREE.Group();
+            
+            const line1Geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-6.5, 1.0, 0), new THREE.Vector3(-5.9, 1.0, 0)]);
+            const line2Geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-6.4, 0.8, 0), new THREE.Vector3(-6.0, 0.8, 0)]);
+            const line3Geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-6.3, 0.6, 0), new THREE.Vector3(-6.1, 0.6, 0)]);
+            
+            groundGroup.add(new THREE.Line(line1Geo, material));
+            groundGroup.add(new THREE.Line(line2Geo, material));
+            groundGroup.add(new THREE.Line(line3Geo, material));
+            
+            const connectionLineGeo = new THREE.BufferGeometry().setFromPoints(points);
+            const connectionLine = new THREE.Line(connectionLineGeo, material);
+            
+            scene.add(connectionLine);
+            scene.add(groundGroup);
+        }
+
+        // Flechas indicadoras de humo W1 y W2
+        let arrowW1, arrowW2;
+        function createFlowArrows() {
+            const dirUp = new THREE.Vector3(0, 1, 0);
+            
+            // W1 - Flecha roja inferior (Humo sucio entrando)
+            const originW1 = new THREE.Vector3(0, -5.2, 0);
+            arrowW1 = new THREE.ArrowHelper(dirUp, originW1, 1.0, 0xef4444, 0.35, 0.35);
+            scene.add(arrowW1);
+
+            // W2 - Flecha verde superior (Aire limpio saliendo)
+            const originW2 = new THREE.Vector3(0, 4.2, 0);
+            arrowW2 = new THREE.ArrowHelper(dirUp, originW2, 1.0, 0x10b981, 0.35, 0.35);
+            scene.add(arrowW2);
+
+            // Crear etiquetas de texto 3D para W1 y W2
+            create3DTextLabel("W1", 0, -5.6, 0.3, "#ef4444");
+            create3DTextLabel("W2", 0, 5.6, 0.3, "#10b981");
+        }
+
+        // Función dinámica para actualizar los cables de la fuente a las placas según la separación "d"
+        let cableTopMesh = null, cableBottomMesh = null;
+        function updateCables() {
+            if (cableTopMesh) scene.remove(cableTopMesh);
+            if (cableBottomMesh) scene.remove(cableBottomMesh);
+
+            const material = new THREE.LineBasicMaterial({ color: 0x1e293b, linewidth: 2 });
+            
+            // Cable a placa superior (+ y borne frontal)
+            const pointsTop = [];
+            pointsTop.push(new THREE.Vector3(-3.9, 2.5, 0.4)); // Borne +
+            pointsTop.push(new THREE.Vector3(-2.3, 2.5, 0.4));
+            pointsTop.push(new THREE.Vector3(-2.3, pPlateTop.position.y, 0));
+            pointsTop.push(new THREE.Vector3(-2.0, pPlateTop.position.y, 0)); // Borde placa superior
+            
+            const topCableGeo = new THREE.BufferGeometry().setFromPoints(pointsTop);
+            cableTopMesh = new THREE.Line(topCableGeo, material);
+            scene.add(cableTopMesh);
+
+            // Cable a placa inferior (- y borne trasero)
+            const pointsBottom = [];
+            pointsBottom.push(new THREE.Vector3(-3.9, 2.5, -0.4)); // Borne -
+            pointsBottom.push(new THREE.Vector3(-2.5, 2.5, -0.4));
+            pointsBottom.push(new THREE.Vector3(-2.5, pPlateBottom.position.y, 0));
+            pointsBottom.push(new THREE.Vector3(-2.0, pPlateBottom.position.y, 0)); // Borde placa inferior
+            
+            const bottomCableGeo = new THREE.BufferGeometry().setFromPoints(pointsBottom);
+            cableBottomMesh = new THREE.Line(bottomCableGeo, material);
+            scene.add(cableBottomMesh);
+        }
+
+        // Generación y actualización de líneas indicadoras de Campo Eléctrico
+        function updateElectricFieldLines() {
+            // Eliminar líneas previas
+            electricFieldLines.forEach(line => scene.remove(line));
+            electricFieldLines = [];
+
+            // El número de líneas representa visualmente la intensidad del campo
+            // Mayor campo E = más densidad de líneas eléctricas
+            const fieldIntensity = (voltage / distance);
+            const numLines = Math.min(Math.max(Math.floor(fieldIntensity * 1.5), 4), 24);
+
+            const material = new THREE.LineDashedMaterial({
+                color: 0xf59e0b, // Color ámbar energético
+                dashSize: 0.15,
+                gapSize: 0.1,
+                transparent: true,
+                opacity: Math.min(fieldIntensity / 5.0, 0.8) // Opacidad según potencia
+            });
+
+            const rRange = plateRadius - 0.2; // Para no salir de los bordes de la placa circular
+            for (let i = 0; i < numLines; i++) {
+                // Distribución uniforme en círculo para simular líneas de fuerza
+                const theta = (i / numLines) * Math.PI * 2;
+                const r = Math.sqrt(Math.random()) * rRange;
+                const x = Math.cos(theta) * r;
+                const z = Math.sin(theta) * r;
+
+                const points = [
+                    new THREE.Vector3(x, pPlateBottom.position.y, z),
+                    new THREE.Vector3(x, pPlateTop.position.y, z)
+                ];
+
+                const geo = new THREE.BufferGeometry().setFromPoints(points);
+                const line = new THREE.Line(geo, material);
+                line.computeLineDistances(); // Requerido para líneas punteadas
+                scene.add(line);
+                electricFieldLines.push(line);
+            }
+        }
+
+        // --- 4. MODELACIÓN FÍSICA DE VARIABLES ---
+        // Se ejecuta cuando el usuario mueve sliders
+        function updatePhysicsParameters() {
+            // Obtener variables de controles UI
+            distance = parseFloat(distanceSlider.value);
+            voltage = parseFloat(voltageSlider.value);
+
+            // Actualizar textos UI
+            distanceVal.textContent = `${distance.toFixed(1)} cm`;
+            voltageVal.textContent = `${voltage.toFixed(1)} kV`;
+            
+            // Área constante de control
+            areaVal.textContent = `${areaPlates.toFixed(2)} cm²`;
+
+            // Calcular Campo Eléctrico E = V / d (V/cm)
+            const eField = voltage / distance;
+            electricFieldVal.textContent = `${eField.toFixed(2)} kV/cm`;
+
+            // Posicionar las placas 3D en base a la distancia real (escalado visual para simetría)
+            // Escala física simplificada: 1 cm en simulador = 1.0 unidad 3D
+            const yOffset = distance / 2;
+            pPlateTop.position.y = yOffset;
+            pPlateBottom.position.y = -yOffset;
+
+            // Actualizar líneas y cables
+            updateCables();
+            updateElectricFieldLines();
+
+            // Calcular eficiencia matemática según Deutsch-Anderson (Efecto realístico)
+            // Eficiencia = 1 - e^(-w * A / Q)
+            // Donde w es velocidad de migración, que depende de la fuerza electrostática (q * E)
+            const charge = 1.6e-19; // Carga elemental promedio de partícula de carbón cargada
+            const airViscosity = 1.8e-5; // Viscosidad dinámica del aire
+            const particleRadius = 2.5e-6; // PM 2.5 (2.5 micrómetros)
+            
+            // Velocidad de deriva teórica (Fórmula de Stokes modificada)
+            // w = q * E / (6 * pi * eta * r_p)
+            // Ajustamos constantes para que a 12kV y 3cm la eficiencia sea de aprox 80%
+            const scalingFactor = 0.42; 
+            const derivationSpeed = (eField * scalingFactor);
+            const efficiency = 1.0 - Math.exp(-derivationSpeed);
+            
+            // Guardar eficiencia calculada en atributo global
+            window.currentEfficiency = efficiency;
+            efficiencyPercent.textContent = `${(efficiency * 100).toFixed(1)}%`;
+            efficiencyBar.style.width = `${efficiency * 100}%`;
+
+            // Cambiar color de la barra de eficiencia si es baja, media o alta
+            if (efficiency < 0.5) {
+                efficiencyBar.className = "bg-rose-500 h-2.5 rounded-full transition-all duration-300";
+                efficiencyPercent.className = "font-bold text-rose-500";
+            } else if (efficiency < 0.8) {
+                efficiencyBar.className = "bg-amber-500 h-2.5 rounded-full transition-all duration-300";
+                efficiencyPercent.className = "font-bold text-amber-500";
+            } else {
+                efficiencyBar.className = "bg-emerald-500 h-2.5 rounded-full transition-all duration-300";
+                efficiencyPercent.className = "font-bold text-emerald-400";
+            }
+        }
+
+        // --- 5. SISTEMA DE PARTÍCULAS DINÁMICO (Humo de entrada W1) ---
+        class SmokeParticle {
+            constructor() {
+                this.reset();
+                // Alternar valores iniciales para dar naturalidad de flujo continuo
+                this.mesh.position.y = -3.75 - Math.random() * 2.0; 
+            }
+
+            reset() {
+                // Geometría y apariencia realística de partículas contaminantes (Humo PM 2.5)
+                // Color gris oscuro/negro al inicio
+                const size = 0.04 + Math.random() * 0.05;
+                const geo = new THREE.DodecahedronGeometry(size);
+                
+                // Opacidad inicial alta (contaminante denso en W1)
+                const mat = new THREE.MeshBasicMaterial({
+                    color: 0x475569,
+                    transparent: true,
+                    opacity: 0.7
+                });
+
+                if (this.mesh) scene.remove(this.mesh);
+
+                this.mesh = new THREE.Mesh(geo, mat);
+                
+                // Inserción aleatoria desde la base cilíndrica (W1)
+                const angle = Math.random() * Math.PI * 2;
+                const radius = Math.random() * 1.8; // Menor al radio de placa
+                this.mesh.position.x = Math.cos(angle) * radius;
+                this.mesh.position.y = -3.75; // Base del precipitador
+                this.mesh.position.z = Math.sin(angle) * radius;
+
+                scene.add(this.mesh);
+
+                // Parámetros físicos individuales
+                this.speedY = 0.04 + Math.random() * 0.03; // Flujo ascendente
+                this.turbulentOffsetX = Math.random() * 100;
+                this.turbulentOffsetZ = Math.random() * 100;
+                this.isCaptured = false;
+                this.isEscaped = false;
+                this.isCharged = false; // Se cargan al pasar por el ionizador
+            }
+
+            update(time, eField, currentEfficiency) {
+                if (isPaused) return;
+
+                // 1. Carga de partícula: Al entrar a la sección de placas cargadas
+                if (this.mesh.position.y >= pPlateBottom.position.y && !this.isCharged) {
+                    this.isCharged = true;
+                    // Cambio sutil de color a ámbar/azul para indicar carga electrostática
+                    this.mesh.material.color.setHex(0x3b82f6); 
+                }
+
+                // 2. Movimiento ascendente principal ($W_1$ -> $W_2$)
+                this.mesh.position.y += this.speedY;
+
+                // 3. Simulación de Turbulencia Aleatoria (Movimiento browniano y mecánico)
+                const turbScale = 0.015;
+                this.mesh.position.x += Math.sin(time * 2 + this.turbulentOffsetX) * turbScale;
+                this.mesh.position.z += Math.cos(time * 2 + this.turbulentOffsetZ) * turbScale;
+
+                // 4. Atracción electrostática lateral entre las placas
+                // Ocurre únicamente en la zona activa de placas paralelas d
+                if (this.mesh.position.y >= pPlateBottom.position.y && this.mesh.position.y <= pPlateTop.position.y) {
+                    
+                    // Fuerza electrostática: Las partículas con carga negativa son empujadas
+                    // radialmente hacia los extremos o la placa colectora
+                    // Entre menor es la distancia d, mayor es el campo E y mayor la atracción de desvío
+                    const electrostaticForce = eField * 0.006;
+                    
+                    // El humo es empujado radialmente hacia el cilindro exterior o la placa circular
+                    const radialDirectionX = Math.sign(this.mesh.position.x) || 1;
+                    const radialDirectionZ = Math.sign(this.mesh.position.z) || 1;
+                    
+                    this.mesh.position.x += radialDirectionX * electrostaticForce * (1.0 + Math.random() * 0.5);
+                    this.mesh.position.z += radialDirectionZ * electrostaticForce * (1.0 + Math.random() * 0.5);
+
+                    // Determinar captura de partícula (Probabilidad realística basada en eficiencia matemática)
+                    // Si se desvía más allá del radio útil de la placa circular, queda atrapada
+                    const distanceFromCenter = Math.sqrt(Math.pow(this.mesh.position.x, 2) + Math.pow(this.mesh.position.z, 2));
+                    
+                    if (distanceFromCenter >= (plateRadius - 0.1) && !this.isCaptured) {
+                        // El cálculo de probabilidad determina si queda fija o es arrastrada por el flujo turbulento
+                        if (Math.random() < currentEfficiency) {
+                            this.captureParticle();
+                        }
+                    }
+                }
+
+                // 5. Gestión del límite de salida superior (Escapar por W2)
+                if (this.mesh.position.y >= 3.75) {
+                    if (!this.isCaptured && !this.isEscaped) {
+                        this.escapeParticle();
+                    }
+                }
+            }
+
+            captureParticle() {
+                this.isCaptured = true;
+                countCaptured++;
+                capturedCountVal.textContent = countCaptured;
+                
+                // Efecto visual de captura: Quedarse inmóvil en las paredes de colectores
+                this.speedY = 0;
+                this.mesh.position.x = Math.sign(this.mesh.position.x) * (plateRadius - 0.05); // Fijar a la pared interior
+                this.mesh.material.color.setHex(0x10b981); // Cambio a verde de atrapada
+                this.mesh.material.opacity = 0.9;
+                
+                // Desaparecer sutilmente después de un momento atrapada en el colector
+                setTimeout(() => {
+                    this.reset();
+                }, 1500);
+            }
+
+            escapeParticle() {
+                this.isEscaped = true;
+                countEscaped++;
+                escapedCountVal.textContent = countEscaped;
+                
+                // Visualización de escape por W2: Se vuelve muy transparente (filtrado)
+                this.mesh.material.opacity = 0.15;
+                this.mesh.material.color.setHex(0xf43f5e); // Rojo indicativo de contaminación que escapó
+                
+                setTimeout(() => {
+                    this.reset();
+                }, 800);
+            }
+
+            destroy() {
+                scene.remove(this.mesh);
+            }
+        }
+
+        // --- 6. LOGGING CIENTÍFICO DE DATOS PARA EXCEL ---
+        function startLogging() {
+            // Limpiar logs iniciales
+            experimentalLogs = [];
+            
+            if (logInterval) clearInterval(logInterval);
+            
+            // Registro automático de datos experimentales cada 3 segundos
+            logInterval = setInterval(() => {
+                if (isPaused) return;
+                
+                const eField = (voltage / distance).toFixed(2);
+                const currentEff = (window.currentEfficiency * 100).toFixed(1);
+                
+                experimentalLogs.push({
+                    tiempo: new Date().toLocaleTimeString(),
+                    distancia: distance.toFixed(1),
+                    voltaje: voltage.toFixed(1),
+                    campoElectrico: eField,
+                    areaPlacas: areaPlates.toFixed(2),
+                    eficienciaCalculada: currentEff,
+                    particulasCapturadas: countCaptured,
+                    particulasEscapadas: countEscaped
+                });
+            }, 3000);
+        }
+
+        // --- 7. EXPORTADOR A EXCEL (CSV COMPATIBLE) ---
+        function exportToCSV() {
+            if (experimentalLogs.length === 0) {
+                // Registrar un punto inmediato si la tabla está vacía
+                const eField = (voltage / distance).toFixed(2);
+                const currentEff = (window.currentEfficiency * 100).toFixed(1);
+                experimentalLogs.push({
+                    tiempo: new Date().toLocaleTimeString(),
+                    distancia: distance.toFixed(1),
+                    voltaje: voltage.toFixed(1),
+                    campoElectrico: eField,
+                    areaPlacas: areaPlates.toFixed(2),
+                    eficienciaCalculada: currentEff,
+                    particulasCapturadas: countCaptured,
+                    particulasEscapadas: countEscaped
+                });
+            }
+
+            // Construir encabezados del Excel
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "Tiempo de Muestra,Distancia (d - cm),Voltaje (V - kV),Campo Electrico (E - kV/cm),Area de Placas (A - cm2),Eficiencia de Captura (%),Particulas Capturadas,Particulas Escapadas (W2)\n";
+
+            // Llenar filas de datos
+            experimentalLogs.forEach(row => {
+                csvContent += `${row.tiempo},${row.distancia},${row.voltaje},${row.campoElectrico},${row.areaPlacas},${row.eficienciaCalculada},${row.particulasCapturadas},${row.particulasEscapadas}\n`;
+            });
+
+            // Descarga automática del archivo CSV
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Precipitador_Electrostatico_Investigacion_${Date.now()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            // Mostrar notificación exitosa
+            showToast("¡Datos exportados con éxito a archivo Excel!");
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast-notification');
+            const msg = document.getElementById('toast-message');
+            msg.textContent = message;
+            toast.className = "absolute bottom-6 right-6 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl border border-slate-800 transition-all duration-300 transform translate-y-0 opacity-100 pointer-events-auto z-30";
+            
+            setTimeout(() => {
+                toast.className = "absolute bottom-6 right-6 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl border border-slate-800 transition-all duration-300 transform translate-y-20 opacity-0 pointer-events-none z-30";
+            }, 3000);
+        }
+
+        // --- 8. CICLO DE ANIMACIÓN Y CONTROL DE MARCOS ---
+        let totalParticlesCount = 120; // Flujo constante de partículas de humo
+        function setupParticles() {
+            // Eliminar previas si existen
+            particles.forEach(p => p.destroy());
+            particles = [];
+
+            for (let i = 0; i < totalParticlesCount; i++) {
+                particles.push(new SmokeParticle());
+            }
+        }
+
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const elapsedTime = clock.getElapsedTime();
+            const eField = voltage / distance;
+            const currentEff = window.currentEfficiency || 0.8;
+
+            // Actualizar partículas si la simulación está activa
+            if (!isPaused) {
+                particles.forEach(p => {
+                    p.update(elapsedTime, eField, currentEff);
+                });
+            }
+
+            // Actualización de controles orbitales
+            controls.update();
+
+            // Rotación leve y automática del sistema para apreciación volumétrica 3D
+            if (!isPaused) {
+                pCylinder.rotation.y = elapsedTime * 0.05;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // --- 9. MANEJO DE EVENTOS DE INTERFAZ ---
+        function setupEventListeners() {
+            // Sliders interactivos
+            distanceSlider.addEventListener('input', updatePhysicsParameters);
+            voltageSlider.addEventListener('input', updatePhysicsParameters);
+
+            // Botón Pausar / Reanudar
+            pauseBtn.addEventListener('click', () => {
+                isPaused = !isPaused;
+                if (isPaused) {
+                    document.getElementById('pause-icon').className = "fa-solid fa-play";
+                    document.getElementById('pause-text').textContent = "Reanudar";
+                    pauseBtn.className = "flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 px-4 rounded-xl transition duration-200 flex items-center justify-center space-x-2 shadow-lg shadow-emerald-600/20";
+                } else {
+                    document.getElementById('pause-icon').className = "fa-solid fa-pause";
+                    document.getElementById('pause-text').textContent = "Pausar";
+                    pauseBtn.className = "flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-xl transition duration-200 flex items-center justify-center space-x-2 shadow-lg shadow-blue-600/20";
+                }
+            });
+
+            // Botón Reiniciar
+            resetBtn.addEventListener('click', () => {
+                countCaptured = 0;
+                countEscaped = 0;
+                capturedCountVal.textContent = "0";
+                escapedCountVal.textContent = "0";
+                
+                // Restablecer variables por defecto en UI
+                distanceSlider.value = "3.0";
+                voltageSlider.value = "12.0";
+                
+                // Reiniciar partículas
+                setupParticles();
+                updatePhysicsParameters();
+                
+                // Reiniciar bitácora
+                startLogging();
+
+                // Asegurar estado de reproducción
+                isPaused = false;
+                document.getElementById('pause-icon').className = "fa-solid fa-pause";
+                document.getElementById('pause-text').textContent = "Pausar";
+                pauseBtn.className = "flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-xl transition duration-200 flex items-center justify-center space-x-2 shadow-lg shadow-blue-600/20";
+
+                showToast("Simulación reiniciada con éxito");
+            });
+
+            // Exportar datos
+            exportBtn.addEventListener('click', exportToCSV);
+
+            // Desplegar/Ocultar panel de control
+            togglePanelBtn.addEventListener('click', () => {
+                controlPanel.classList.add('translate-x-full');
+                setTimeout(() => {
+                    openPanelBtn.classList.remove('scale-0');
+                    openPanelBtn.classList.add('scale-100');
+                }, 300);
+            });
+
+            openPanelBtn.addEventListener('click', () => {
+                openPanelBtn.classList.add('scale-0');
+                openPanelBtn.classList.remove('scale-100');
+                setTimeout(() => {
+                    controlPanel.classList.remove('translate-x-full');
+                }, 100);
+            });
+        }
+
+        // Manejar escalamiento dinámico de pantalla
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        // --- 10. INICIO DEL SISTEMA ---
+        window.onload = function() {
+            init3D();
+            setupParticles();
+            setupEventListeners();
+            animate();
+        };
+    </script>
+</body>
+</html>

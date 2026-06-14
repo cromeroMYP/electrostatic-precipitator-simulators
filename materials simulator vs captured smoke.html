@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Precipitador Electroestático 3D</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background-color: #f7f9fc;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+
+        /* Contenedor del menú lateral */
+        .sidebar {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            width: 310px;
+            background: rgba(255, 255, 255, 0.96);
+            border-radius: 14px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+            transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+            z-index: 100;
+            border: 1px solid rgba(225, 229, 235, 0.7);
+        }
+
+        .sidebar.collapsed {
+            transform: translateX(335px);
+        }
+
+        .sidebar-header {
+            background: #2c3e50;
+            color: white;
+            padding: 14px 18px;
+            font-weight: 600;
+            border-radius: 14px 14px 0 0;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sidebar-content {
+            padding: 18px;
+            max-height: 82vh;
+            overflow-y: auto;
+        }
+
+        /* Botón flotante para abrir cuando esté cerrado */
+        .open-btn {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: #2c3e50;
+            color: white;
+            border: none;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 90;
+            display: none;
+            font-size: 18px;
+        }
+
+        .section-title {
+            font-size: 11px;
+            font-weight: 700;
+            color: #7f8c8d;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin: 15px 0 8px 0;
+            border-bottom: 1px solid #ecf0f1;
+            padding-bottom: 4px;
+        }
+
+        .section-title:first-of-type { margin-top: 0; }
+
+        .control-item {
+            margin-bottom: 12px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #34495e;
+            margin-bottom: 6px;
+        }
+
+        /* Selector deslizable de materiales simulado con slider continuo */
+        .slider-container {
+            position: relative;
+            margin-bottom: 5px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            margin: 8px 0;
+        }
+
+        .material-indicator {
+            font-weight: bold;
+            color: #2980b9;
+            font-size: 14px;
+            background: #eef2f7;
+            padding: 6px;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        /* Tarjetas de Datos de salida */
+        .data-card {
+            background: #f8f9fa;
+            border-left: 4px solid #27ae60;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            border-radius: 4px;
+        }
+
+        .data-card.controlled {
+            border-left-color: #f39c12;
+        }
+
+        .data-label {
+            font-size: 11px;
+            color: #7f8c8d;
+        }
+
+        .data-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-top: 2px;
+        }
+
+        /* Botonera */
+        .actions-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 15px;
+        }
+
+        button.btn {
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 13px;
+            transition: opacity 0.2s;
+        }
+
+        .btn-pause { background: #f1c40f; color: #2c3e50; }
+        .btn-reset { background: #e74c3c; color: white; }
+        .btn-excel { background: #27ae60; color: white; grid-column: span 2; }
+        button.btn:hover { opacity: 0.9; }
+
+        #mouse-guide {
+            position: absolute;
+            bottom: 15px;
+            left: 15px;
+            background: rgba(44, 62, 80, 0.8);
+            color: white;
+            padding: 8px 14px;
+            border-radius: 30px;
+            font-size: 12px;
+            pointer-events: none;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+    <button id="open-panel-btn" class="open-btn" onclick="openPanel()">⚙️</button>
+    <div id="canvas-container"></div>
+    <div id="mouse-guide">🖱️ Arrastrar para rotar | Rueda para Zoom | Clic derecho para desplazar</div>
+
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header" onclick="closePanel()">
+            <span>Precipitador Filtro</span>
+            <span>✕ Colapsar</span>
+        </div>
+        <div class="sidebar-content">
+            
+            <div class="section-title">Variable Independiente</div>
+            <div class="control-item">
+                <label for="material-slider">Material de Rejilla (Deslizar):</label>
+                <div class="slider-container">
+                    <input type="range" id="material-slider" min="0" max="3" step="1" value="0" oninput="changeMaterial(this.value)">
+                </div>
+                <div class="material-indicator" id="mat-text">Cobre (Alta Conductividad)</div>
+            </div>
+
+            <div class="section-title">Variables Controladas</div>
+            <div class="data-card controlled">
+                <div class="data-label">Voltaje Estabilizado ($V$)</div>
+                <div class="data-value">15.0 kV</div>
+            </div>
+            <div class="data-card controlled">
+                <div class="data-label">Distancia Fija de Rejillas ($d$)</div>
+                <div class="data-value">4.5 cm</div>
+            </div>
+
+            <div class="section-title">Variables Dependientes</div>
+            <div class="data-card">
+                <div class="data-label">Masa de Humo Capturada ($W_1 - W_2$)</div>
+                <div class="data-value" id="txt-humo">0.00 mg/s</div>
+            </div>
+            <div class="data-card" style="border-left-color: #3498db;">
+                <div class="data-label">Eficiencia de Retención Producida</div>
+                <div class="data-value" id="txt-eficiencia">0.0%</div>
+            </div>
+
+            <div class="section-title">Opciones de Ejecución</div>
+            <div class="actions-container">
+                <button class="btn btn-pause" id="btn-pause" onclick="toggleExecution()">Pausar</button>
+                <button class="btn btn-reset" onclick="resetMetrics()">Reiniciar</button>
+                <button class="btn btn-excel" onclick="downloadDataCSV()">📊 Exportar Tabla a Excel</button>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // Datos técnicos de los materiales disponibles en el slider continuo
+        const materialsList = [
+            { name: "Cobre (Alta Conductividad)", baseEf: 93.4, color: 0xd35400 },
+            { name: "Aluminio (Media-Alta)", baseEf: 81.2, color: 0xbdc3c7 },
+            { name: "Acero Inoxidable (Estándar)", baseEf: 74.5, color: 0x7f8c8d },
+            { name: "Hierro Forjado (Baja Eficiencia)", baseEf: 51.8, color: 0x34495e}
+        ];
+
+        let selectedIndex = 0;
+        let activePause = false;
+        let globalClock = 0;
+        let statisticalLog = [];
+
+        // Inicialización de componentes gráficos 3D
+        let scene, camera, renderer, cameraControls;
+        let smokyParticles = [];
+        let meshGridLower, meshGridUpper;
+        const totalParticles = 140;
+
+        function build3DWorld() {
+            const viewport = document.getElementById('canvas-container');
+            
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xf1f4f7); // Fondo claro óptimo
+
+            camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 500);
+            camera.position.set(4, 3.5, 5);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            viewport.appendChild(renderer.domElement);
+
+            cameraControls = new THREE.OrbitControls(camera, renderer.domElement);
+            cameraControls.enableDamping = true;
+            cameraControls.dampingFactor = 0.05;
+
+            // Esquema lumínico equilibrado
+            const lightAmbient = new THREE.AmbientLight(0xffffff, 0.75);
+            scene.add(lightAmbient);
+            const lightDirect = new THREE.DirectionalLight(0xffffff, 0.55);
+            lightDirect.position.set(8, 12, 8);
+            scene.add(lightDirect);
+
+            // --- MODELADO DE LA MAQUETA (FIGURA ADJUNTA) ---
+            
+            // Cuerpo del reactor tubular translúcido
+            const bodyGeo = new THREE.CylinderGeometry(0.7, 0.7, 2.6, 32, 1, true);
+            const bodyMat = new THREE.MeshPhongMaterial({
+                color: 0x95a5a6,
+                transparent: true,
+                opacity: 0.18,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            const cylinderContainer = new THREE.Mesh(bodyGeo, bodyMat);
+            scene.add(cylinderContainer);
+
+            // Anillos estructurales de contención
+            const wireframeGeo = new THREE.CylinderGeometry(0.702, 0.702, 2.6, 12, 1, true);
+            const wireframeMat = new THREE.MeshBasicMaterial({ color: 0xbdc3c7, wireframe: true, transparent: true, opacity: 0.3 });
+            const structureWire = new THREE.Mesh(wireframeGeo, wireframeMat);
+            scene.add(structureWire);
+
+            // Rejillas ionizadoras (Discos paralelos separados una distancia d)
+            const geometryGrid = new THREE.CylinderGeometry(0.69, 0.69, 0.04, 32);
+            const materialGridInitial = new THREE.MeshPhongMaterial({ color: materialsList[selectedIndex].color, shininess: 80 });
+            
+            meshGridLower = new THREE.Mesh(geometryGrid, materialGridInitial);
+            meshGridLower.position.y = 0.6;
+            scene.add(meshGridLower);
+
+            meshGridUpper = new THREE.Mesh(geometryGrid, materialGridInitial);
+            meshGridUpper.position.y = 1.1; // distancia entre placas d
+            scene.add(meshGridUpper);
+
+            // Bloque de la Fuente de Alimentación de Voltaje (V)
+            const voltBoxGeo = new THREE.BoxGeometry(0.9, 0.7, 0.9);
+            const voltBoxMat = new THREE.MeshPhongMaterial({ color: 0x34495e });
+            const transformerBox = new THREE.Mesh(voltBoxGeo, voltBoxMat);
+            transformerBox.position.set(-1.8, 0.8, 0);
+            scene.add(transformerBox);
+
+            // Terminal de conexión física a tierra (Símbolo de tierra)
+            const groundCableGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.3);
+            const groundCableMat = new THREE.MeshBasicMaterial({ color: 0x2c3e50 });
+            const groundConnection = new THREE.Mesh(groundCableGeo, groundCableMat);
+            groundConnection.position.set(-2.35, 0.8, 0);
+            groundConnection.rotation.z = Math.PI / 2;
+            scene.add(groundConnection);
+
+            // Cables de alta tensión hacia los bornes de las rejillas
+            drawWiring([-1.4, 0.9, 0.15], [-0.6, 1.1, 0.1]);
+            drawWiring([-1.4, 0.7, -0.15], [-0.6, 0.6, -0.1]);
+
+            // Sistema de emisión de partículas estocásticas
+            initializeSmoke();
+
+            window.addEventListener('resize', adaptLayout);
+        }
+
+        function drawWiring(origin, target) {
+            const lineCurve = new THREE.LineCurve3(new THREE.Vector3(...origin), new THREE.Vector3(...target));
+            const wireGeo = new THREE.TubeGeometry(lineCurve, 8, 0.018, 6, false);
+            const wireMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+            const readyWire = new THREE.Mesh(wireGeo, wireMat);
+            scene.add(readyWire);
+        }
+
+        function initializeSmoke() {
+            const particleGeo = new THREE.SphereGeometry(0.035, 6, 6);
+            const particleMat = new THREE.MeshPhongMaterial({ color: 0x7f8c8d, transparent: true, opacity: 0.75 });
+
+            for(let i = 0; i < totalParticles; i++) {
+                const subParticle = new THREE.Mesh(particleGeo, particleMat);
+                rebootParticle(subParticle);
+                // Distribución uniforme de arranque a lo largo del eje Y
+                subParticle.position.y = -1.3 + Math.random() * 2.5;
+                scene.add(subParticle);
+                smokyParticles.push(subParticle);
+            }
+        }
+
+        function rebootParticle(part) {
+            const radialAngle = Math.random() * Math.PI * 2;
+            const radialDist = Math.random() * 0.62;
+            part.position.x = Math.cos(radialAngle) * radialDist;
+            part.position.z = Math.sin(radialAngle) * radialDist;
+            part.position.y = -1.3; // Comienza desde la base (W1)
+            part.userData = {
+                riseSpeed: 0.014 + Math.random() * 0.018,
+                isCaught: false
+            };
+            part.material.opacity = 0.75;
+            part.visible = true;
+        }
+
+        function renderCycle() {
+            requestAnimationFrame(renderCycle);
+
+            if (!activePause) {
+                globalClock += 0.016;
+                
+                // Cálculo de variables con ruido aleatorio gaussiano aproximado
+                const activeMat = materialsList[selectedIndex];
+                const spontaneousNoise = (Math.random() - 0.5) * 1.8;
+                const dynamicEfficiency = Math.max(0, Math.min(100, activeMat.baseEf + spontaneousNoise));
+
+                const inputSmokeW1 = 65.0; // mg/s constante entrante
+                const outputSmokeW2 = inputSmokeW1 * (1 - (dynamicEfficiency / 100));
+                const interceptedSmoke = inputSmokeW1 - outputSmokeW2;
+
+                // Actualizar interfaz del panel en tiempo real
+                document.getElementById('txt-eficiencia').innerText = dynamicEfficiency.toFixed(1) + "%";
+                document.getElementById('txt-humo').innerText = interceptedSmoke.toFixed(2) + " mg/s";
+
+                // Registro periódico para exportación ordenada
+                if(Math.random() < 0.04) {
+                    statisticalLog.push({
+                        Sec: globalClock.toFixed(1),
+                        Mat: activeMat.name.split(" ")[0],
+                        Volt: 15.0,
+                        W1: inputSmokeW1,
+                        W2: outputSmokeW2.toFixed(2),
+                        Captured: interceptedSmoke.toFixed(2),
+                        Ef: dynamicEfficiency.toFixed(1)
+                    });
+                }
+
+                // Ciclo dinámico físico de las partículas de humo en el espacio 3D
+                smokyParticles.forEach(p => {
+                    if(!p.userData.isCaught) {
+                        p.position.y += p.userData.riseSpeed;
+
+                        // Umbral de ionización y captura entre rejillas (y = 0.6 a 1.1)
+                        if(p.position.y >= 0.6 && p.position.y <= 1.1) {
+                            if(Math.random() * 100 < dynamicEfficiency * 0.045) {
+                                p.userData.isCaught = true;
+                            }
+                        }
+
+                        // Supera la zona límite sin ser retenido (Flujo de escape W2)
+                        if(p.position.y > 1.2) {
+                            p.material.opacity -= 0.04;
+                            if(p.material.opacity <= 0) {
+                                rebootParticle(p);
+                            }
+                        }
+                    } else {
+                        // Comportamiento de decaimiento visual al adherirse a los colectores
+                        p.material.opacity -= 0.06;
+                        if(p.material.opacity <= 0) {
+                            rebootParticle(p);
+                        }
+                    }
+                });
+            }
+
+            cameraControls.update();
+            renderer.render(scene, camera);
+        }
+
+        // --- MANIPULACIÓN DE CONTROLES E INTERFAZ ---
+
+        function changeMaterial(index) {
+            selectedIndex = parseInt(index);
+            const targetMat = materialsList[selectedIndex];
+            document.getElementById('mat-text').innerText = targetMat.name;
+            
+            // Actualización cromática de la malla metálica en la vista 3D
+            meshGridLower.material.color.setHex(targetMat.color);
+            meshGridUpper.material.color.setHex(targetMat.color);
+        }
+
+        function toggleExecution() {
+            activePause = !activePause;
+            const btn = document.getElementById('btn-pause');
+            btn.innerText = activePause ? "Reanudar" : "Pausar";
+            btn.style.background = activePause ? "#2ecc71" : "#f1c40f";
+            btn.style.color = activePause ? "#ffffff" : "#2c3e50";
+        }
+
+        function resetMetrics() {
+            globalClock = 0;
+            statisticalLog = [];
+            smokyParticles.forEach(p => rebootParticle(p));
+            if(activePause) toggleExecution();
+        }
+
+        function closePanel() {
+            document.getElementById('sidebar').classList.add('collapsed');
+            setTimeout(() => {
+                document.getElementById('open-panel-btn').style.display = 'block';
+            }, 300);
+        }
+
+        function openPanel() {
+            document.getElementById('sidebar').classList.remove('collapsed');
+            document.getElementById('open-panel-btn').style.display = 'none';
+        }
+
+        function downloadDataCSV() {
+            if(statisticalLog.length === 0) {
+                alert("Espera a que el simulador registre datos antes de exportar.");
+                return;
+            }
+
+            let csvData = "data:text/csv;charset=utf-8,";
+            csvData += "Tiempo (s),Material Rejilla,Voltaje Constante (kV),Humo Entrada W1 (mg/s),Humo Escape W2 (mg/s),Masa Capturada (mg/s),Eficiencia (%)\n";
+
+            statisticalLog.forEach(item => {
+                csvData += `${item.Sec},${item.Mat},${item.Volt},${item.W1},${item.W2},${item.Captured},${item.Ef}\n`;
+            });
+
+            const universalURI = encodeURI(csvData);
+            const hiddenAnchor = document.createElement("a");
+            hiddenAnchor.setAttribute("href", universalURI);
+            hiddenAnchor.setAttribute("download", "registro_experimento_rejillas.csv");
+            document.body.appendChild(hiddenAnchor);
+            hiddenAnchor.click();
+            document.body.removeChild(hiddenAnchor);
+        }
+
+        function adaptLayout() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Arranque automatizado del ecosistema
+        build3DWorld();
+        renderCycle();
+    </script>
+</body>
+</html>
