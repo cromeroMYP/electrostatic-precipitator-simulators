@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Electrostatic Precipitator Simulators - Portal</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 60px;
+        }
+
+        header h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+
+        .category {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .category:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .category-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            font-size: 1.4em;
+            font-weight: bold;
+        }
+
+        .simulator-list {
+            padding: 20px;
+        }
+
+        .simulator-item {
+            padding: 12px 0;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .simulator-item:last-child {
+            border-bottom: none;
+        }
+
+        .simulator-link {
+            display: block;
+            padding: 12px 15px;
+            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+            border-radius: 8px;
+            text-decoration: none;
+            color: #333;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            border-left: 4px solid #667eea;
+        }
+
+        .simulator-link:hover {
+            background: linear-gradient(135deg, #667eea25 0%, #764ba225 100%);
+            border-left-color: #764ba2;
+            padding-left: 20px;
+        }
+
+        .simulator-number {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            text-align: center;
+            line-height: 30px;
+            margin-right: 10px;
+            font-size: 0.9em;
+            font-weight: bold;
+        }
+
+        footer {
+            text-align: center;
+            color: white;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.3);
+            opacity: 0.8;
+        }
+
+        .back-to-top {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: #764ba2;
+            color: white;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .back-to-top.show {
+            opacity: 1;
+        }
+
+        .back-to-top:hover {
+            background: #667eea;
+        }
+
+        @media (max-width: 768px) {
+            header h1 {
+                font-size: 2em;
+            }
+
+            .grid {
+                grid-template-columns: 1fr;
+            }
+
+            .back-to-top {
+                width: 45px;
+                height: 45px;
+                font-size: 0.9em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>⚡ Electrostatic Precipitator Simulators</h1>
+            <p>Portal Central - Accede a todos los simuladores</p>
+        </header>
+
+        <div class="grid">
+            <!-- Área vs Captured Smoke -->
+            <div class="category">
+                <div class="category-header">📐 Área vs Captured Smoke</div>
+                <div class="simulator-list">
+                    <div class="simulator-item">
+                        <a href="area%20vs%20captured%20smoke%201.html" class="simulator-link">
+                            <span class="simulator-number">1</span>Simulador 1
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="area%20vs%20captured%20smoke%202.html" class="simulator-link">
+                            <span class="simulator-number">2</span>Simulador 2
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="area%20vs%20captured%20smoke%203.html" class="simulator-link">
+                            <span class="simulator-number">3</span>Simulador 3
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="area%20vs%20captured%20smoke%204.html" class="simulator-link">
+                            <span class="simulator-number">4</span>Simulador 4
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="area%20%20vs%20captured%20smoke%205.html" class="simulator-link">
+                            <span class="simulator-number">5</span>Simulador 5
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="area%20vs%20captured%20smoke%206.html" class="simulator-link">
+                            <span class="simulator-number">6</span>Simulador 6
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="area%20vs%20captured%20smoke%207.html" class="simulator-link">
+                            <span class="simulator-number">7</span>Simulador 7
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="area%20vs%20captured%20smoke%208.html" class="simulator-link">
+                            <span class="simulator-number">8</span>Simulador 8
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Distancia vs Captured Smoke -->
+            <div class="category">
+                <div class="category-header">📏 Distancia vs Captured Smoke</div>
+                <div class="simulator-list">
+                    <div class="simulator-item">
+                        <a href="distance%20vs%20captured%20smoke%201.html" class="simulator-link">
+                            <span class="simulator-number">1</span>Simulador 1
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="distance%20vs%20captured%20smoke%202.html" class="simulator-link">
+                            <span class="simulator-number">2</span>Simulador 2
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="distance%20vs%20captured%20smoke%203.html" class="simulator-link">
+                            <span class="simulator-number">3</span>Simulador 3
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="distance%20%20vs%20captured%20smoke%204.html" class="simulator-link">
+                            <span class="simulator-number">4</span>Simulador 4
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="distance%20%20vs%20captured%20smoke%205.html" class="simulator-link">
+                            <span class="simulator-number">5</span>Simulador 5
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="distance%20vs%20captured%20smoke%206.html" class="simulator-link">
+                            <span class="simulator-number">6</span>Simulador 6
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="distance%20vs%20captured%20smoke%207.html" class="simulator-link">
+                            <span class="simulator-number">7</span>Simulador 7
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="distance%20vs%20captured%20smoke%208.html" class="simulator-link">
+                            <span class="simulator-number">8</span>Simulador 8
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="distance%20%20vs%20captured%20smoke%209.html" class="simulator-link">
+                            <span class="simulator-number">9</span>Simulador 9
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Voltaje vs Captured Smoke -->
+            <div class="category">
+                <div class="category-header">⚙️ Voltaje vs Captured Smoke</div>
+                <div class="simulator-list">
+                    <div class="simulator-item">
+                        <a href="voltage%20vs%20captured%20smoke%201.html" class="simulator-link">
+                            <span class="simulator-number">1</span>Simulador 1
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="voltage%20vs%20captured%20smoke%202.html" class="simulator-link">
+                            <span class="simulator-number">2</span>Simulador 2
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="voltage%20vs%20captured%20smoke%203.html" class="simulator-link">
+                            <span class="simulator-number">3</span>Simulador 3
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="voltage%20vs%20captured%20smoke%204.html" class="simulator-link">
+                            <span class="simulator-number">4</span>Simulador 4
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="voltage%20vs%20captured%20smoke%205.html" class="simulator-link">
+                            <span class="simulator-number">5</span>Simulador 5
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="voltage%20vs%20captured%20smoke%206.html" class="simulator-link">
+                            <span class="simulator-number">6</span>Simulador 6
+                        </a>
+                    </div>
+                    <div class="simulator-item">
+                        <a href="voltage%20vs%20captured%20smoke%207.html" class="simulator-link">
+                            <span class="simulator-number">7</span>Simulador 7
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Materiales -->
+            <div class="category">
+                <div class="category-header">🧪 Materiales</div>
+                <div class="simulator-list">
+                    <div class="simulator-item">
+                        <a href="materials%20simulator%20vs%20captured%20smoke.html" class="simulator-link">
+                            <span class="simulator-number">📊</span>Simulador de Materiales
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>&copy; 2026 Electrostatic Precipitator Simulators | <a href="https://github.com/cromeroMYP/electrostatic-precipitator-simulators" style="color: white;">GitHub Repository</a></p>
+        </footer>
+    </div>
+
+    <div class="back-to-top" id="backToTop">↑</div>
+
+    <script>
+        const backToTopButton = document.getElementById('backToTop');
+
+        window.addEventListener('scroll', () => {
+            if (window.pageYOffset > 300) {
+                backToTopButton.classList.add('show');
+            } else {
+                backToTopButton.classList.remove('show');
+            }
+        });
+
+        backToTopButton.addEventListener('click', () => {
+            window.scrollTo({
+                top: 0,
+                behavior: 'smooth'
+            });
+        });
+    </script>
+</body>
+</html>
